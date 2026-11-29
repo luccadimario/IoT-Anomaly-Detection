@@ -15,5 +15,5 @@ evaluate:   ; $(PY) -m src.evaluate
 bench:      ; $(PY) -m src.benchmark --governor performance
 bench-budget: ; $(PY) -m src.benchmark --budget --max-freq-mhz 1500 --repeats 1
 ablation:   ; $(PY) -m src.ablation_artifacts
-figures:    ; $(PY) -m src.pareto
+figures:    ; $(PY) -m src.pareto && $(PY) -m src.diagrams
 all: hardware inspect data train bench figures

@@ -30,7 +30,7 @@ quantise/dequantise overhead outweighs the savings: files grow, latency rises ~1
 model lost 15 points. Quantisation is a tool for models whose weights dominate cost. Ours do not.
 
 **Dataset artefacts can dominate a model.** With the window-size features included, the extraction
-window `Number` carries most of the tree's feature importance. Because it equals 100 for exactly
+window `Number` is the top feature and the artefact columns carry most of the importance. Because it equals 100 for exactly
 the DDoS/DoS/Mirai labels, it inflates or destabilises results depending on which attacks are held
 out (Section 3.7). Results on CIC-IoT2023 that include these features partly measure how the dataset
 was built.

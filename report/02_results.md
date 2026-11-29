@@ -136,7 +136,7 @@ Decision trees trained with and without the seven artefact features (`results/ab
 | 20 | 0.854 | 0.859 | 0.358 | 0.443 |
 
 When the artefacts are available, `Number` (the extraction window size) is the top feature at every depth.
-It carries 63-83% of the tree's feature importance on split A and over 95% on split B. On split A the
+Together, the seven artefact columns carry 56-83% of the tree's feature importance on split A and 93-98% on split B. On split A the
 artefacts hardly change the detection rate, because the remaining features carry the same
 information. On split B they make results unstable: shallow trees learn "window = 100 means attack",
 which catches Mirai and misses everything else (0.26). Deeper trees score higher than without the

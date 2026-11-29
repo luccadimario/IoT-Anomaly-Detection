@@ -20,7 +20,7 @@ and what does it actually cost to run on edge hardware?
 | int8 autoencoder | larger files, 1.4x slower, up to -15 points. Not worth it |
 | ONNX runtime vs native scikit-learn | 5-60x faster, but about 8 MB fixed RAM per session |
 | 1.5 GHz clock cap | every model 1.58x slower (= clock ratio). Compute-bound, predictable |
-| Window-size artefact feature `Number` | 63-98% of tree importance if left in. Removed |
+| Window-size artefact features (`Number` + 6 derived) | 56-98% of tree importance if left in. Removed |
 
 ---
 
@@ -357,8 +357,8 @@ step line is the Pareto front.
 | 6 | 0.820 | 0.828 | 0.368 | 0.533 |
 | 10 | 0.858 | 0.857 | 0.411 | 0.580 |
 
-When the artefact features are left in, `Number` is the top feature at every depth: 63-83% of the
-importance on split A and over 95% on split B.
+When the artefact features are left in, `Number` is the top feature at every depth, and the seven artefact columns
+together carry 56-83% of the importance on split A and 93-98% on split B.
 
 ### 6.7 int8 autoencoder vs fp32
 
@@ -388,8 +388,8 @@ importance on split A and over 95% on split B.
 | 2 | Problem | Photo or icon of IoT gateway; "no GPU, little RAM, must not cry wolf" | IoT devices can't run heavy IDS; FPR matters because benign traffic dominates |
 | 3 | Objective and success criterion | Big text: *Detection rate at FPR ≤ 5%* (1% secondary) | Why recall at fixed FPR rather than accuracy |
 | 4 | Dataset: CIC-IoT2023 | Table: 45M flows, 39 features, 34 labels → 7 attack categories + benign | Mention MERGED_CSV vs the paper's 46-feature version |
-| 5 | **A trap in the data** | Diagram: `Number` = 100 for DDoS/DoS/Mirai, 10 otherwise; 6 derived columns | We dropped 7 features. Ablation table (6.6) on a small inset: "with artefacts, the model learns the window size" |
-| 6 | Two questions, two splits | Split A (60/20/20 known) vs Split B (train DDoS/DoS/BruteForce → test Recon/Spoofing/Mirai/Web) diagram | Split B is the realistic "zero-day" scenario |
+| 5 | **A trap in the data** | `diagram_artifact.png` | We dropped 7 features. Ablation table (6.6) on a small inset: "with artefacts, the model learns the window size" |
+| 6 | Two questions, two splits | `diagram_splits.png` | Split B is the realistic "zero-day" scenario |
 | 7 | Models and size sweeps | Table from Section 3: 5 families, 232 artefacts | Tiny to large in every family; supervised vs benign-only |
 | 8 | Fair thresholds | Code snippet `threshold_at_fpr` + achieved test FPR 2.0-5.3% | Calibrated on validation benign only; never on test |
 | 9 | Measuring cost honestly | Bullet diagram: subprocess → taskset core 3 → performance governor → cooldown → 5 shuffled repeats → median | Why ONNX: removes Python overhead so size differences show |
@@ -418,7 +418,7 @@ Backup slides: FPR 1% Pareto plots, sklearn Pareto plots, AE training table (3.2
 | `src/` | all pipeline code (see below) |
 | `Makefile`, `requirements.txt` | how to run, exact versions |
 | `results/*.csv, *.json` | every metric and cost number in this document |
-| `results/figures/` | all Pareto figures (PNG + PDF) |
+| `results/figures/` | all Pareto figures + the two slide diagrams `diagram_artifact`, `diagram_splits` (PNG + PDF) |
 
 | `src/` file | Role |
 |---|---|
@@ -436,6 +436,7 @@ Backup slides: FPR 1% Pareto plots, sklearn Pareto plots, AE training table (3.2
 | `ablation_artifacts.py` | with/without artefact features ablation |
 | `bench_worker.py`, `benchmark.py` | isolated cost benchmark and budget mode |
 | `pareto.py` | joins, Pareto fronts, figures, headline/budget tables |
+| `diagrams.py` | slide diagrams: artefact feature and split layout |
 
 **Reproduce:** `make hardware inspect data train ablation bench bench-budget figures`. The raw data goes
 in `data/raw/CICIoT2023/`, and is not included in the zip (it is ~8.7 GB).
