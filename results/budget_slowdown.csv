@@ -1,0 +1,6 @@
+family,slowdown_vs_2400mhz
+ae,1.585
+iforest,1.578
+logreg,1.565
+rf,1.583
+tree,1.576

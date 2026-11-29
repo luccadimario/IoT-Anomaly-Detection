@@ -160,6 +160,40 @@ def per_category_table(df):
     return pd.DataFrame(out)
 
 
+RAM_BUDGETS_MB = [4, 10, 16]   # model-attributable RAM (peak RSS above import baseline)
+LAT_BUDGET_MS = 1.0            # per-flow latency budget at the capped clock
+
+
+def budget_table(df, metric="recall_fpr5"):
+    """Simulated constrained device: latency re-measured at a 1.5 GHz clock cap (costs_budget.csv);
+    RAM budgets applied to measured peak RSS (cgroup caps are not enforceable for user sessions here)."""
+    p = RESULTS / "costs_budget.csv"
+    if not p.exists():
+        return pd.DataFrame()
+    b = pd.read_csv(p)[["model_id", "status", "lat_median_ms", "rss_delta_mb"]].rename(
+        columns={"lat_median_ms": "lat_budget_ms", "rss_delta_mb": "rss_delta_budget_mb"})
+    d = df.merge(b, on="model_id", how="inner")
+    d = d[d.status == "ok"]
+    rows = []
+    for split in ("A", "B"):
+        for ram in RAM_BUDGETS_MB:
+            ok = d[(d.split == split) & (d.rss_delta_budget_mb <= ram) & (d.lat_budget_ms <= LAT_BUDGET_MS)]
+            for fam in [*STYLE, "overall"]:
+                f = ok if fam == "overall" else ok[ok.family == fam]
+                r = {"split": split, "ram_budget_mb": ram, "lat_budget_ms": LAT_BUDGET_MS, "family": fam,
+                     "n_fitting": len(f)}
+                if len(f):
+                    t = f.sort_values(metric, ascending=False).iloc[0]
+                    r.update({"best_model": t.model_id, metric: round(float(t[metric]), 4),
+                              "lat_budget_ms_model": round(float(t.lat_budget_ms), 4),
+                              "rss_delta_budget_mb": round(float(t.rss_delta_budget_mb), 2),
+                              "size_kb": round(float(t.size_kb), 2)})
+                rows.append(r)
+    d["slowdown_vs_2400mhz"] = d.lat_budget_ms / d.lat_median_ms
+    d.groupby("family").slowdown_vs_2400mhz.median().round(3).to_csv(RESULTS / "budget_slowdown.csv")
+    return pd.DataFrame(rows)
+
+
 def main():
     full = joined()
     full.to_csv(RESULTS / "joined.csv", index=False)
@@ -177,6 +211,11 @@ def main():
     h.to_csv(RESULTS / "headline.csv", index=False)
     h1 = headline(df, "recall_fpr1")
     h1.to_csv(RESULTS / "headline_fpr1.csv", index=False)
+    bt = budget_table(full)
+    if len(bt):
+        bt.to_csv(RESULTS / "budget_summary.csv", index=False)
+        print("Simulated budget (1.5 GHz, latency <= 1 ms), best fitting model:")
+        print(bt[bt.family == "overall"].to_string(index=False))
     pct = per_category_table(df)
     pct.to_csv(RESULTS / "splitB_per_category.csv", index=False)
     show = h[h.family == "overall"].reindex(columns=["split", "level", "n_meeting", "best_by_size_kb", "size_kb",

@@ -29,7 +29,7 @@ Recon (5, incl. VulnerabilityScan), Spoofing (2), Web (6) and BruteForce (1)
    `ack_count`, `syn_count`, `fin_count`, `rst_count` equal the corresponding flag fraction times `Number`, and
    `Tot sum` equals `AVG` times `Number`, on every checked row; `Tot size` is an exact copy of `AVG`.
    A deployed gateway uses one fixed window, so these seven features would not carry class
-   information in practice; they are removed, leaving **32 features**. An ablation (Section 3.x)
+   information in practice; they are removed, leaving **32 features**. An ablation (Section 3.7)
    quantifies their effect.
 3. **Subsampling.** Stratified per raw label: benign capped at 200k rows, each attack label at 10k
    (small labels kept whole), giving 485,868 rows after cleaning.

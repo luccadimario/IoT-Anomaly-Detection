@@ -91,3 +91,13 @@ Running log of decisions, discrepancies vs. PLAN.md, and data findings.
   flagged models are ONNX trees and forests with ~16-25 us latencies, where a few microseconds is
   >10%. One slow run in five does not move the median, which is what we report. Spread values
   are kept in costs.csv. We did not re-run, because a re-run would show the same bimodal pattern.
+
+## Simulated budget (Phase 4b)
+
+- `systemd-run --user --scope -p MemoryMax=...` is silently NOT enforced on this system (a 200 MB
+  allocation succeeded under a 64 MB cap): the user systemd instance has no memory controller
+  delegated. Enabling delegation is a persistent system change, so we did not do it. The budget run
+  applies only the real clock cap (scaling_max_freq 1.5 GHz via sudo, restored afterwards). RAM budgets
+  (4/10/16 MB above the import baseline) are checked against the measured peak RSS in `src.pareto`.
+- 232/232 runs ok. Latency slowdown is 1.57-1.59x for every family, close to the 1.6x clock ratio.
+- Headline levels were lowered to 0.40-0.85: nothing reaches 0.90 on split A or 0.70 on split B.
