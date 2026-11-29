@@ -98,7 +98,9 @@ def quantize_int8(src, dst, calib):
 
     quantize_static(str(src), str(dst), Reader(), quant_format=QuantFormat.QDQ,
                     activation_type=QuantType.QInt8, weight_type=QuantType.QInt8,
-                    op_types_to_quantize=["Gemm", "MatMul", "Add", "Relu"])
+                    # only the MLP's matrix multiplies: quantizing the baked-in log1p/standardize/MSE ops
+                    # (raw features span ~1e7) destroyed the score (AUROC 0.33) in the first attempt.
+                    op_types_to_quantize=["Gemm", "MatMul"], per_channel=True)
 
 
 def main():
@@ -140,6 +142,29 @@ def main():
                 f"{r['split']}: auroc={r['auroc']:.4f} recall@5%={r['recall_fpr5']:.4f}" for r in rows), flush=True)
 
 
+def requantize():
+    """Rebuild int8 variants from existing fp32 exports (no retraining) and re-evaluate them."""
+    import json
+
+    import pandas as pd
+
+    cfg = load_config()
+    Xb = benign_train()
+    rng = np.random.default_rng(cfg["seed"])
+    calib = Xb[rng.choice(len(Xb), size=min(2000, len(Xb)), replace=False)]
+    reg = pd.read_csv(MODELS.parent / "results" / "models.csv")
+    for r in reg[(reg.family == "ae") & reg.model_id.str.endswith("_int8")].itertuples():
+        fp32 = MODELS / f"{r.model_id.removesuffix('_int8')}_fp32.onnx"
+        int8 = MODELS / f"{r.model_id}.onnx"
+        quantize_int8(fp32, int8, calib)
+        params = json.loads(r.params)
+        rows = evaluate_model(Onnx(int8), r.model_id, "ae", extra=params)
+        print(f"{r.model_id:26s} requantized  " + "  ".join(
+            f"{x['split']}: auroc={x['auroc']:.4f} recall@5%={x['recall_fpr5']:.4f}" for x in rows), flush=True)
+
+
 if __name__ == "__main__":
+    import sys
+
     MODELS.mkdir(exist_ok=True)
-    main()
+    requantize() if "--requantize" in sys.argv else main()

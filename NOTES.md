@@ -61,3 +61,22 @@ Running log of decisions, discrepancies vs. PLAN.md, and data findings.
 - RAM: creating an onnxruntime session costs ~8 MB regardless of model (arena disabled; did not change it).
   `rss_delta_mb` therefore has a ~8 MB runtime floor for ONNX models; sklearn models show 0.25-1 MB
   (page granularity). Baseline process RSS with all runtimes imported: ~206 MB.
+
+## Training (Phase 3)
+- 232 registered models: 116 native (tree 68, iforest 24, rf 16, logreg 4, plus 8 AE ONNX) and 112 ONNX
+  exports; ONNX vs sklearn recall@5% identical on all 136 (model, split) pairs (max abs diff 0.0).
+- Overfit trees (depth >= 14) put >1% of val-benign in pure-attack leaves, so recall@FPR1% = 0 (no
+  threshold reaches 1% FPR). Real behaviour of unpruned trees, kept.
+- int8 AE, first attempt quantized Add/Relu too (incl. baked-in log1p/standardize/MSE): AUROC ~0.34,
+  unusable. Fixed by quantizing only Gemm/MatMul (per-channel, static QDQ, 2000 benign calib rows);
+  re-quantized from the fp32 exports (`python -m src.train_ae --requantize`). Small AEs now match fp32;
+  the largest loses accuracy (64-32-16-32-64: split-B recall@5% 0.503 -> 0.373) because int8 noise is
+  comparable to its very small benign reconstruction error.
+- Dynamic (weight-only) int8 was tried and rejected: activation scales are computed per batch, so a
+  sample's score depends on the batch (7x difference alone vs in a 256 batch) and the val threshold gave
+  97% test FPR. Unsuitable for fixed-threshold detection.
+- AE 16-8-16 and 32-16-8-16-32 hit the 100-epoch cap (no early stop); 8-4-8 stopped at 58, 64-wide at 69.
+- Artifact ablation (results/ablation_artifacts.csv): with the 7 window-size features, `Number` is the
+  root/top feature of every tree (38/38) and artifact features carry 63% (A) / 95% (B) of importance.
+  Split A recall barely changes (+-2 pts), but split B becomes erratic: depth 10 inflates 0.411 -> 0.580
+  (Number=100 flags unseen Mirai floods "for free"), depth 2-3 drops 0.42-0.48 -> 0.26.
