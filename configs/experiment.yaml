@@ -1,0 +1,54 @@
+seed: 42
+
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  label_column: null          # auto-detect ("label" / "Label")
+  # Per-raw-label sampling caps (rows kept before dedup). Small labels are kept whole.
+  benign_cap: 200000
+  attack_label_cap: 10000
+  oversample_factor: 1.25     # sample a bit extra to absorb duplicate removal
+  # Features dropped on purpose (documented in NOTES.md). Filled in after inspection.
+  drop_features: []
+  split_a: {train: 0.6, val: 0.2, test: 0.2}
+  split_b:
+    train_categories: [DDoS, DoS, BruteForce]
+    test_categories: [Recon, Spoofing, Mirai, Web]
+
+eval:
+  fpr_targets: [0.05, 0.01]
+  primary_fpr: 0.05
+
+models:
+  tree:
+    max_depth: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    max_leaf_nodes: [4, 8, 16, 32, 64, 128, 256, 512]
+    ccp_alpha: [0.00001, 0.00003, 0.0001, 0.0003, 0.001, 0.003, 0.01]
+  iforest:
+    n_estimators: [5, 10, 25, 50, 100, 200]
+    max_samples: [32, 64, 128, 256]
+  ae:
+    architectures:          # hidden layer widths between input F and output F
+      - [8, 4, 8]
+      - [16, 8, 16]
+      - [32, 16, 8, 16, 32]
+      - [64, 32, 16, 32, 64]
+    epochs: 100
+    batch_size: 256
+    lr: 0.001
+    patience: 8
+    quantize_int8: true
+  rf:
+    n_estimators: [5, 10, 25, 50]
+    max_depth: [8, 16]
+  logreg:
+    C: [0.01, 1.0]
+
+benchmark:
+  core: 3
+  warmup: 200
+  n_single: 5000
+  batch_size: 256
+  n_batches: 40
+  repeats: 5
+  cooldown_temp_c: 55
