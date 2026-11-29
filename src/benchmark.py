@@ -94,6 +94,7 @@ def main():
     done = set()
     if raw_path.exists():
         r = pd.read_csv(raw_path)
+        r = r[r.status == "ok"] if not args.budget else r  # retry failures (budget failures are results)
         done = set(zip(r.model_id, r.repeat))
 
     old_gov = governor()

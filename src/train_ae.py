@@ -134,7 +134,7 @@ def main():
             vid = f"{mid}_{prec}"
             params = {"hidden": tag, "precision": prec, "n_params": n_params, "epochs": epochs,
                       "val_loss": round(val_loss, 5), "train_s": train_s}
-            register(vid, "ae", "onnx", path, "benign", params)
+            register(vid, "ae", "onnx", path, "benign", params, runtime="onnx")
             rows = evaluate_model(Onnx(path), vid, "ae", extra=params)
             print(f"{vid:26s} ep={epochs:3d} val_loss={val_loss:.4f} {train_s:6.1f}s  " + "  ".join(
                 f"{r['split']}: auroc={r['auroc']:.4f} recall@5%={r['recall_fpr5']:.4f}" for r in rows), flush=True)

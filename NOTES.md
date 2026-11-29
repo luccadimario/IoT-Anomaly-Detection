@@ -31,3 +31,13 @@ Running log of decisions, discrepancies vs. PLAN.md, and data findings.
 
 ## Data (Phase 2)
 _Pending: data/raw/ is empty._
+
+## Runtime decision (user, 2026-11-09)
+- Native sklearn per-call overhead (~0.097 ms for any tree size) swamped model cost, so **all families are
+  also exported to ONNX** (`src/export_onnx.py`, skl2onnx; LogReg graph hand-built because of the log1p
+  transformer) and the **primary charts/headline use onnxruntime** for every family. Native sklearn results
+  are kept as secondary charts (`*_sklearn.*`). ONNX exports are re-evaluated; on the synthetic smoke test
+  recall matched sklearn exactly (tree/RF/IF score diffs <= 1.3e-7).
+- RAM: creating an onnxruntime session costs ~8 MB regardless of model (arena disabled; did not change it).
+  `rss_delta_mb` therefore has a ~8 MB runtime floor for ONNX models; sklearn models show 0.25-1 MB
+  (page granularity). Baseline process RSS with all runtimes imported: ~206 MB.
