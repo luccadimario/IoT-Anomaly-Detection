@@ -45,7 +45,7 @@ From `results/headline.csv` (ONNX runtime, all families, detection rate @ FPR 5%
 | B | >= 0.70 | 0 | - | - | - | - |
 
 On known attacks a 2.8 KB decision tree reaches a detection rate of 0.80 (precision 0.97, macro-F1 0.87).
-The best model of all, a 50-tree random forest at 0.88, is about 4,000x larger. A depth-2 tree (3 internal
+The best model of all, a 50-tree random forest at 0.88, is about 10,000x larger (27 MB). A depth-2 tree (3 internal
 nodes, 0.8 KB) still reaches 0.68. On unseen attacks no configuration reaches 0.70, and the gain from
 0.8 KB to multi-megabyte forests is only 0.50 to 0.63.
 
