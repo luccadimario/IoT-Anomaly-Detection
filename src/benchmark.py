@@ -32,7 +32,7 @@ def sudo_write(path, value):
                    stdout=subprocess.DEVNULL)
 
 
-def cooldown(target_c, max_wait_s=180):
+def cooldown(target_c, max_wait_s=60):
     t0 = time.time()
     while cpu_temp_c() > target_c and time.time() - t0 < max_wait_s:
         time.sleep(2)

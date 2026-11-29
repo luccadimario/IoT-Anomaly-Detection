@@ -53,4 +53,4 @@ benchmark:
   batch_size: 256
   n_batches: 40
   repeats: 5
-  cooldown_temp_c: 55
+  cooldown_temp_c: 63   # ~idle (60.4C) + 3C; idle measured before the benchmark

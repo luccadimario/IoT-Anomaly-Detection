@@ -80,3 +80,14 @@ Running log of decisions, discrepancies vs. PLAN.md, and data findings.
   root/top feature of every tree (38/38) and artifact features carry 63% (A) / 95% (B) of importance.
   Split A recall barely changes (+-2 pts), but split B becomes erratic: depth 10 inflates 0.411 -> 0.580
   (Number=100 flags unseen Mirai floods "for free"), depth 2-3 drops 0.42-0.48 -> 0.26.
+
+## Benchmark (Phase 4)
+
+- 232 models x 5 repeats = 1,160 runs, 0 failures; governor restored to `ondemand` afterwards.
+- 88 models are flagged for >10% spread. The cause is not heat or clock: every flagged run was at
+  2400 MHz, started at 60-63 C, and the slow runs are spread evenly across time and repeats. About 8%
+  of runs (96 of 1,160) are uniformly ~1.35x slower for their whole duration, which looks like a
+  per-process effect (memory placement or cache aliasing in a fresh process), not drift. Nearly all
+  flagged models are ONNX trees and forests with ~16-25 us latencies, where a few microseconds is
+  >10%. One slow run in five does not move the median, which is what we report. Spread values
+  are kept in costs.csv. We did not re-run, because a re-run would show the same bimodal pattern.
