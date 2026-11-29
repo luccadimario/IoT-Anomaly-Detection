@@ -13,6 +13,7 @@ import pandas as pd
 import yaml
 from sklearn.model_selection import train_test_split
 
+from src.inspect_data import BAD_ROWS, raw_files, read_labeled
 from src.preprocess import make_scaler
 from src.common import LABEL_MAP, PROCESSED, RESULTS, ROOT, load_config, seed_everything
 
@@ -25,10 +26,10 @@ def sample_raw(cfg, label_col, labels, rng):
         cap = d["benign_cap"] if labels[lab]["binary"] == "benign" else d["attack_label_cap"]
         frac[lab] = min(1.0, cap * d["oversample_factor"] / n)
     parts = []
-    files = sorted(Path(ROOT / d["raw_dir"]).rglob("*.csv"))
+    files = raw_files(ROOT / d["raw_dir"])
     for i, f in enumerate(files):
-        df = pd.read_csv(f)
-        keep = rng.random(len(df)) < df[label_col].map(frac).to_numpy()
+        df = read_labeled(f, label_col)
+        keep = rng.random(len(df)) < df["label"].map(frac).to_numpy()
         parts.append(df[keep])
         if (i + 1) % 20 == 0 or i + 1 == len(files):
             print(f"  sampled {i + 1}/{len(files)} files, {sum(map(len, parts)):,} rows kept", flush=True)
@@ -36,7 +37,11 @@ def sample_raw(cfg, label_col, labels, rng):
 
 
 def clean(df, label_col, cfg, log):
+    """Returns (df, used_features, extra_features). Configured drops are excluded from model inputs but
+    kept as extra parquet columns for the artifact ablation."""
     feats = [c for c in df.columns if c != label_col]
+    drop = [c for c in cfg["data"]["drop_features"] if c in df.columns]
+    used = [c for c in feats if c not in drop]
     df[feats] = df[feats].apply(pd.to_numeric, errors="coerce")
     n0 = len(df)
     df = df.replace([np.inf, -np.inf], np.nan)
@@ -44,19 +49,19 @@ def clean(df, label_col, cfg, log):
     df = df.dropna(subset=feats)
     df[feats] = df[feats].astype(np.float32)
     n1 = len(df)
-    df = df.drop_duplicates()
-    log["exact_duplicates_dropped"] = n1 - len(df)
-    dup_feat = df.duplicated(subset=feats, keep=False)
+    # dedup on the features models actually see (+label), so no identical input crosses splits
+    df = df.drop_duplicates(subset=used + [label_col])
+    log["duplicates_dropped_on_used_features"] = n1 - len(df)
+    dup_feat = df.duplicated(subset=used, keep=False)
     log["rows_sharing_features_with_different_label"] = int(
-        (df[dup_feat].groupby(feats, observed=True)[label_col].transform("nunique") > 1).sum()
+        (df[dup_feat].groupby(used, observed=True)[label_col].transform("nunique") > 1).sum()
     ) if dup_feat.any() else 0
     log["rows_before_clean"], log["rows_after_clean"] = n0, len(df)
 
-    const = [c for c in feats if df[c].nunique() <= 1]
-    drop = [c for c in cfg["data"]["drop_features"] if c in df.columns]
+    const = [c for c in used if df[c].nunique() <= 1]
     log["constant_columns_dropped"] = const
     log["configured_features_dropped"] = drop
-    return df.drop(columns=const + drop)
+    return df.drop(columns=const), [c for c in used if c not in const], drop
 
 
 def enforce_caps(df, label_col, labels, cfg, rng):
@@ -74,15 +79,16 @@ def main():
     seed_everything(seed)
     rng = np.random.default_rng(seed)
     lm = yaml.safe_load(open(LABEL_MAP))
-    label_col, labels = lm["label_column"], lm["labels"]
+    labels = lm["labels"]
+    label_col = "label"  # read_labeled() always normalizes the label into this column
     log = {}
 
     print("Sampling raw CSVs ...")
-    df = sample_raw(cfg, label_col, labels, rng)
+    df = sample_raw(cfg, lm["label_column"], labels, rng)
     print("Cleaning ...")
-    df = clean(df, label_col, cfg, log)
+    log["malformed_rows_skipped"] = dict(BAD_ROWS)
+    df, feats, extra = clean(df, label_col, cfg, log)
     df = enforce_caps(df, label_col, labels, cfg, rng)
-    feats = [c for c in df.columns if c != label_col]
     df = df.rename(columns={label_col: "raw_label"})
     df["y"] = (df["raw_label"].map(lambda l: labels[l]["binary"]) == "attack").astype(np.int8)
     df["category"] = df["raw_label"].map(lambda l: labels[l]["category"])
@@ -108,7 +114,7 @@ def main():
     }
 
     PROCESSED.mkdir(parents=True, exist_ok=True)
-    cols = feats + ["y", "category", "raw_label"]
+    cols = feats + extra + ["y", "category", "raw_label"]
     summary = []
     for name, parts in (("A", A), ("B", B)):
         for part, d in parts.items():
@@ -116,6 +122,7 @@ def main():
             for cat, n in d["category"].value_counts().items():
                 summary.append({"split": name, "part": part, "category": cat, "count": int(n)})
     (PROCESSED / "features.json").write_text(json.dumps(feats))
+    (PROCESSED / "features_dropped.json").write_text(json.dumps(extra))
 
     # Sanity: category placement for Split B.
     for part in ("train", "val"):

@@ -9,7 +9,9 @@ data:
   attack_label_cap: 10000
   oversample_factor: 1.25     # sample a bit extra to absorb duplicate removal
   # Features dropped on purpose (documented in NOTES.md). Filled in after inspection.
-  drop_features: []
+  # Window-size artifacts (Number = extraction window, 100 for floods / 10 otherwise; *_count and
+  # Tot sum are exact multiples of it) and an exact duplicate (Tot size == AVG). See NOTES.md.
+  drop_features: [Number, Tot sum, ack_count, syn_count, fin_count, rst_count, Tot size]
   split_a: {train: 0.6, val: 0.2, test: 0.2}
   split_b:
     train_categories: [DDoS, DoS, BruteForce]

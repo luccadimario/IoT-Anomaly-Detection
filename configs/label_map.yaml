@@ -1,0 +1,104 @@
+label_column: Label
+labels:
+  BACKDOOR_MALWARE:
+    binary: attack
+    category: Web
+  BENIGN:
+    binary: benign
+    category: Benign
+  BROWSERHIJACKING:
+    binary: attack
+    category: Web
+  COMMANDINJECTION:
+    binary: attack
+    category: Web
+  DDOS-ACK_FRAGMENTATION:
+    binary: attack
+    category: DDoS
+  DDOS-HTTP_FLOOD:
+    binary: attack
+    category: DDoS
+  DDOS-ICMP_FLOOD:
+    binary: attack
+    category: DDoS
+  DDOS-ICMP_FRAGMENTATION:
+    binary: attack
+    category: DDoS
+  DDOS-PSHACK_FLOOD:
+    binary: attack
+    category: DDoS
+  DDOS-RSTFINFLOOD:
+    binary: attack
+    category: DDoS
+  DDOS-SLOWLORIS:
+    binary: attack
+    category: DDoS
+  DDOS-SYNONYMOUSIP_FLOOD:
+    binary: attack
+    category: DDoS
+  DDOS-SYN_FLOOD:
+    binary: attack
+    category: DDoS
+  DDOS-TCP_FLOOD:
+    binary: attack
+    category: DDoS
+  DDOS-UDP_FLOOD:
+    binary: attack
+    category: DDoS
+  DDOS-UDP_FRAGMENTATION:
+    binary: attack
+    category: DDoS
+  DICTIONARYBRUTEFORCE:
+    binary: attack
+    category: BruteForce
+  DNS_SPOOFING:
+    binary: attack
+    category: Spoofing
+  DOS-HTTP_FLOOD:
+    binary: attack
+    category: DoS
+  DOS-SYN_FLOOD:
+    binary: attack
+    category: DoS
+  DOS-TCP_FLOOD:
+    binary: attack
+    category: DoS
+  DOS-UDP_FLOOD:
+    binary: attack
+    category: DoS
+  MIRAI-GREETH_FLOOD:
+    binary: attack
+    category: Mirai
+  MIRAI-GREIP_FLOOD:
+    binary: attack
+    category: Mirai
+  MIRAI-UDPPLAIN:
+    binary: attack
+    category: Mirai
+  MITM-ARPSPOOFING:
+    binary: attack
+    category: Spoofing
+  RECON-HOSTDISCOVERY:
+    binary: attack
+    category: Recon
+  RECON-OSSCAN:
+    binary: attack
+    category: Recon
+  RECON-PINGSWEEP:
+    binary: attack
+    category: Recon
+  RECON-PORTSCAN:
+    binary: attack
+    category: Recon
+  SQLINJECTION:
+    binary: attack
+    category: Web
+  UPLOADING_ATTACK:
+    binary: attack
+    category: Web
+  VULNERABILITYSCAN:
+    binary: attack
+    category: Recon
+  XSS:
+    binary: attack
+    category: Web

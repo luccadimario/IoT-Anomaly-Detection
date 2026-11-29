@@ -14,5 +14,6 @@ onnx:       ; $(PY) -m src.export_onnx
 evaluate:   ; $(PY) -m src.evaluate
 bench:      ; $(PY) -m src.benchmark --governor performance
 bench-budget: ; $(PY) -m src.benchmark --budget --max-freq-mhz 1500 --mem-limit-mb 256 --repeats 1
+ablation:   ; $(PY) -m src.ablation_artifacts
 figures:    ; $(PY) -m src.pareto
 all: hardware inspect data train bench figures

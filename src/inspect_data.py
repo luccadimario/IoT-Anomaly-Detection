@@ -40,10 +40,13 @@ def categorize(label):
 
 
 def raw_files(raw_dir):
-    files = sorted(Path(raw_dir).rglob("*.csv"))
+    files = sorted(Path(raw_dir).rglob("*.csv", recurse_symlinks=True))
     if not files:
         sys.exit(f"No CSV files found under {raw_dir}. Place the CIC-IoT2023 CSVs there.")
     return files
+
+
+FOLDER = "__folder__"  # sentinel: label = name of the file's parent directory
 
 
 def detect_label_column(columns, configured=None):
@@ -52,7 +55,28 @@ def detect_label_column(columns, configured=None):
     for c in columns:
         if c.strip().lower() == "label":
             return c
-    sys.exit(f"Could not find a label column among: {columns}")
+    print("No label column in CSVs -> using the parent folder name as the label.")
+    return FOLDER
+
+
+BAD_ROWS = Counter()  # malformed (truncated) rows skipped per file
+
+
+def _skipper(f):
+    def handler(row):
+        BAD_ROWS[str(f)] += 1
+        return "skip"
+    return handler
+
+
+def read_labeled(f, label_col):
+    """Read a raw CSV (skipping malformed rows) and return it with a 'label' column."""
+    df = pacsv.read_csv(f, parse_options=pacsv.ParseOptions(invalid_row_handler=_skipper(f))).to_pandas()
+    if label_col == FOLDER:
+        df["label"] = Path(f).parent.name
+    elif label_col != "label":
+        df = df.rename(columns={label_col: "label"})
+    return df
 
 
 def main():
@@ -65,13 +89,18 @@ def main():
     for i, f in enumerate(files):
         cols = tuple(pd.read_csv(f, nrows=0).columns)
         schemas.add(cols)
-        t = pacsv.read_csv(f, convert_options=pacsv.ConvertOptions(include_columns=[label_col]))
-        vc = t.column(0).value_counts().to_pylist()
-        n = 0
-        for d in vc:
-            counts[d["values"]] += d["counts"]
-            n += d["counts"]
-        per_file_rows[f.name] = n
+        if label_col == FOLDER:
+            n = pacsv.read_csv(f, convert_options=pacsv.ConvertOptions(include_columns=[cols[0]]),
+                               parse_options=pacsv.ParseOptions(invalid_row_handler=_skipper(f))).num_rows
+            counts[f.parent.name] += n
+        else:
+            t = pacsv.read_csv(f, convert_options=pacsv.ConvertOptions(include_columns=[label_col]),
+                               parse_options=pacsv.ParseOptions(invalid_row_handler=_skipper(f)))
+            n = 0
+            for d in t.column(0).value_counts().to_pylist():
+                counts[d["values"]] += d["counts"]
+                n += d["counts"]
+        per_file_rows[str(f.relative_to(ROOT / cfg["data"]["raw_dir"]))] = n
         if (i + 1) % 20 == 0 or i + 1 == len(files):
             print(f"  scanned {i + 1}/{len(files)} files, {sum(counts.values()):,} rows so far", flush=True)
 
@@ -93,15 +122,17 @@ def main():
         "n_rows": int(sum(counts.values())),
         "label_column": label_col,
         "n_columns": len(head.columns),
-        "n_features": len(head.columns) - 1,
+        "n_features": len(head.columns) - (0 if label_col == FOLDER else 1),
         "columns": list(head.columns),
         "dtypes": {c: str(t) for c, t in head.dtypes.items()},
         "consistent_schema_across_files": len(schemas) == 1,
         "n_labels": len(counts),
+        "malformed_rows_skipped": dict(BAD_ROWS),
     }
     (RESULTS / "raw_schema.json").write_text(json.dumps(schema, indent=2))
     with open(LABEL_MAP, "w") as fh:
         yaml.safe_dump({"label_column": label_col, "labels": mapping}, fh, sort_keys=True)
+    pd.DataFrame(list(per_file_rows.items()), columns=["file", "rows"]).to_csv(RESULTS / "raw_file_rows.csv", index=False)
 
     pd.set_option("display.width", 140)
     print(f"\n{schema['n_files']} files, {schema['n_rows']:,} rows, {schema['n_features']} features, "

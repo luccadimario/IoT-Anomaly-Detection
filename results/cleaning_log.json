@@ -1,0 +1,31 @@
+{
+  "malformed_rows_skipped": {
+    "/home/pi/CS529_final/data/raw/CICIoT2023/Merged42.csv": 1,
+    "/home/pi/CS529_final/data/raw/CICIoT2023/Merged44.csv": 1,
+    "/home/pi/CS529_final/data/raw/CICIoT2023/Merged46.csv": 1,
+    "/home/pi/CS529_final/data/raw/CICIoT2023/Merged47.csv": 1,
+    "/home/pi/CS529_final/data/raw/CICIoT2023/Merged48.csv": 1,
+    "/home/pi/CS529_final/data/raw/CICIoT2023/Merged49.csv": 1,
+    "/home/pi/CS529_final/data/raw/CICIoT2023/Merged50.csv": 1,
+    "/home/pi/CS529_final/data/raw/CICIoT2023/Merged51.csv": 1,
+    "/home/pi/CS529_final/data/raw/CICIoT2023/Merged52.csv": 1
+  },
+  "rows_with_inf_or_nan": 30,
+  "duplicates_dropped_on_used_features": 13580,
+  "rows_sharing_features_with_different_label": 10010,
+  "rows_before_clean": 601162,
+  "rows_after_clean": 587552,
+  "constant_columns_dropped": [],
+  "configured_features_dropped": [
+    "Number",
+    "Tot sum",
+    "ack_count",
+    "syn_count",
+    "fin_count",
+    "rst_count",
+    "Tot size"
+  ],
+  "final_rows": 485868,
+  "n_features": 32,
+  "A_train_test_feature_overlap_rows": 1051
+}

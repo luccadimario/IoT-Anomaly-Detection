@@ -30,7 +30,27 @@ Running log of decisions, discrepancies vs. PLAN.md, and data findings.
   documented all-pairs-safe ones).
 
 ## Data (Phase 2)
-_Pending: data/raw/ is empty._
+- User provided two downloads: `CSV/` (309 per-class files, labels only via folder name, no label column,
+  46,777,006 rows) and `MERGED_CSV/` (63 shuffled files with a `Label` column, 45,019,234 rows). Both have
+  the **same 39 features**, which differ from the 46 in the paper/UNB page (adds Time_To_Live, IGMP; lacks
+  flow_duration, Duration, Srate, Drate, urg_count, Magnitue, Radius, Covariance, Weight). README_CSV.pdf
+  says 'label' column, true only for MERGED_CSV. **Used MERGED_CSV** (explicit labels, documented form);
+  `data/raw/CICIoT2023` is a symlink to it (raw data left untouched in place).
+- 34 labels, all mapped by rule (configs/label_map.yaml); totals in results/raw_label_counts.csv.
+  Imbalance: DDoS 32.5M, DoS 7.7M, Mirai 2.5M, Benign 1.05M, Recon 661k, Spoofing 466k, Web 23.8k, BruteForce 12.5k.
+- Malformed (truncated) rows: 1 each in Merged42/44/46-52 (9 total) - skipped. Same issue exists in CSV/.
+- **Window-size artifact (dropped):** `Number` is the extraction window (100 for every DDoS/DoS/Mirai class,
+  10 for benign and all others, ~99.5%+ of rows). ack/syn/fin/rst_count == flag_fraction * Number and
+  Tot sum == AVG * Number on 100% of checked rows; Tot size == AVG exactly. A deployed gateway uses one
+  fixed window, so these are dropped from model inputs (kept in parquet; `src/ablation_artifacts.py`
+  measures how much they inflate tree accuracy). 32 features remain.
+- IAT in this release is a genuine inter-arrival time (benign median ~0.007 s), not the timestamp-like
+  leaky IAT reported for the 46-feature release; kept.
+- Sample: benign cap 200k, attack cap 10k per raw label (small classes whole) -> 485,868 rows after
+  cleaning (30 inf/NaN rows, 13,580 duplicates on model features dropped).
+- Identical feature vectors with different labels: 10,010 rows overall; across A train/test 1,051, of which
+  only 48 are benign-vs-attack conflicts (the rest are DDoS-x vs DoS-x of the same flood type, which flow
+  features cannot distinguish). Treated as irreducible label noise.
 
 ## Runtime decision (user, 2026-11-09)
 - Native sklearn per-call overhead (~0.097 ms for any tree size) swamped model cost, so **all families are
