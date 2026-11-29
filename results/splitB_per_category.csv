@@ -1,0 +1,6 @@
+family,selection,model_id,Recon,Web,Spoofing,Mirai,overall_recall_fpr5
+tree,best recall on B,tree_B_ccp0.001_onnx,0.4486,0.2679,0.2537,0.9959,0.5197
+iforest,best recall on B,iforest_n100_s256_onnx,0.2425,0.2306,0.2668,0.9944,0.4389
+ae,best recall on B,ae_64-32-16-32-64_fp32,0.4057,0.2291,0.2907,0.997,0.5028
+rf,best recall on B,rf_B_n050_d16_onnx,0.5094,0.4931,0.4717,0.9998,0.6265
+logreg,best recall on B,logreg_B_C0.01_onnx,0.4278,0.1944,0.2889,0.9951,0.503

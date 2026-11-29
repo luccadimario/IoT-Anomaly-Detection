@@ -11,6 +11,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from src.common import CATEGORIES, FIGURES, RESULTS, load_config  # noqa: E402
+from src.models import registry  # noqa: E402
 
 # Core families get validated categorical slots 1-3; baselines are neutral (reference only).
 # Marker shape is a secondary encoding so identity is never color-alone.
@@ -27,13 +28,13 @@ COSTS = {
     "lat_median_ms": "Inference latency, batch 1, median (ms/sample, log)",
     "rss_delta_mb": "Peak RAM above import baseline (MB, log)",
 }
-LEVELS = [0.80, 0.90, 0.95, 0.99]
+LEVELS = [0.40, 0.50, 0.60, 0.70, 0.80, 0.85]  # best observed: A ~0.88, B ~0.63
 
 
 def joined():
     m = pd.read_csv(RESULTS / "metrics.csv")
     c = pd.read_csv(RESULTS / "costs.csv").drop(columns=["family"])
-    df = m.merge(c, on="model_id", how="left")
+    df = m.merge(c, on="model_id", how="left").merge(registry()[["model_id", "runtime"]], on="model_id", how="left")
     missing = df[df["lat_median_ms"].isna()]["model_id"].unique()
     if len(missing):
         print(f"WARNING: no cost rows for {len(missing)} models: {list(missing)[:8]} ...")
@@ -52,6 +53,13 @@ def pareto_front(d, cost, metric):
             keep.append(i)
             best = r[metric]
     return d.loc[keep]
+
+
+def label_points(front, metric):
+    """Cheapest front point, best front point, and the cheapest front point of each family."""
+    idx = [front.index[0], front[metric].idxmax()]
+    idx += [f.index[0] for _, f in front.groupby("family", sort=False)]
+    return front.loc[list(dict.fromkeys(idx))]
 
 
 def style_axes(ax):
@@ -78,9 +86,15 @@ def plot_split(df, split, metric, metric_label, suffix=""):
             if len(f):
                 ax.scatter(f[cost], f[metric], s=46, color=st["color"], marker=st["marker"], label=st["label"],
                            edgecolors="white", linewidths=1.5, zorder=3, alpha=0.95)
-        for _, r in front.iterrows():  # selective direct labels: front points only
-            ax.annotate(r.model_id.replace(f"_{split}_", "_"), (r[cost], r[metric]), textcoords="offset points",
-                        xytext=(5, -11), fontsize=7, color=MUTED)
+        placed = []  # selective direct labels: a few front points, skipping ones that would collide
+        for _, r in label_points(front, metric).iterrows():
+            lx, ly = np.log10(r[cost]), r[metric]
+            if any(abs(lx - px) < 0.6 and abs(ly - py) < 0.05 for px, py in placed):
+                continue
+            placed.append((lx, ly))
+            name = r.model_id.replace(f"_{split}_", "_").removesuffix("_onnx")
+            ax.annotate(name, (r[cost], r[metric]), textcoords="offset points", xytext=(4, 6), fontsize=7.5,
+                        color=INK)
         ax.set_xscale("log")
         ax.set_xlabel(xlabel, color=INK, fontsize=10)
         ax.set_ylim(min(0.0, d[metric].min()) - 0.02, 1.02)
@@ -147,12 +161,18 @@ def per_category_table(df):
 
 
 def main():
-    df = joined()
-    df.to_csv(RESULTS / "joined.csv", index=False)
+    full = joined()
+    full.to_csv(RESULTS / "joined.csv", index=False)
+    # Primary view: everything as deployed in onnxruntime. Secondary: native scikit-learn (+ AE, ONNX-only).
+    df = full[full.runtime == "onnx"]
+    native = full[(full.runtime == "sklearn") | (full.family == "ae")]
     for split in ("A", "B"):
         if (df.split == split).any():
             plot_split(df, split, "recall_fpr5", "Detection rate @ FPR 5%")
             plot_split(df, split, "recall_fpr1", "Detection rate @ FPR 1%", suffix="_fpr1")
+            plot_split(native, split, "recall_fpr5", "Detection rate @ FPR 5% (native scikit-learn)",
+                       suffix="_sklearn")
+    headline(native).to_csv(RESULTS / "headline_sklearn.csv", index=False)
     h = headline(df)
     h.to_csv(RESULTS / "headline.csv", index=False)
     h1 = headline(df, "recall_fpr1")
